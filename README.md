@@ -1,100 +1,143 @@
-# StudyForge — AI-Powered Exam Preparation Platform
+# StudyForge — AI-Powered Academic Study Assistant
 
-> **Turn your study material into an exam-ready study plan.**
+> **Transform unorganized lecture notes, textbook PDFs, and syllabi into structured, exam-ready study packs.**
 
-StudyForge is an academic SaaS platform that transforms unorganized lecture slides, textbook PDFs, professor notes, and raw syllabi into structured, high-yield exam preparation packages.
-
----
-
-## 🚀 Milestone 1 Status: Project Foundation & Landing Page
-
-- ✅ **Next.js 15+ (App Router)** setup with TypeScript and Tailwind CSS v4.
-- ✅ **Academic Luxury Dark Design System**: Indigo, violet, slate, and emerald color tokens with custom glassmorphism and subtle background glow effects.
-- ✅ **Responsive Landing Page**:
-  - **Navbar**: Brand logo, smooth-scroll section links, and CTA navigation.
-  - **Hero**: Value proposition statement, key feature badges, dual CTAs, and an interactive transformation mockup.
-  - **How It Works**: 3-step visual workflow (Upload -> AI Analysis -> Exam Mastery).
-  - **Interactive Live Study Pack Showcase**: Live tabbed component with notes, 2/5/10 mark questions, MCQs with option rationales, and active recall flashcards.
-  - **Features Grid**: 6 target exam study formats.
-  - **Why StudyForge**: Comparative breakdown against generic AI chatbots.
-  - **CTA Banner & Footer**: Conversion section and academic disclaimers.
-- ✅ **Preview Workspace Route (`/upload`)**: Mock file dropzone UI with sample study pack preview cards and milestone status notices.
+StudyForge is an academic platform designed to streamline study workflows. Upload your study documents to extract text and generate structured, high-yield revision summaries powered by Google Gemini AI.
 
 ---
 
-## 🛠️ Tech Stack & Dependencies
+## ✨ Current Capabilities & Key Features
 
-- **Framework**: Next.js (App Router, Server & Client Components)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS v4, PostCSS, Custom Utilities
-- **Icons**: Lucide React (`lucide-react`)
-- **Class Utilities**: `clsx`, `tailwind-merge`
+- 📄 **PDF Document Processing**: Drag-and-drop file upload interface with client-side file validation (PDF format, up to 10MB).
+- 🔍 **Server-Side PDF Text Extraction**: High-performance text extraction engine using `pdf-parse`.
+- 🤖 **Gemini AI Study Summarization**: Server-side integration with Google Gemini AI (`gemini-2.5-flash`) generating structured academic study summaries.
+- 📌 **Exam-Oriented Layout**: Structured output sections including *Main Topics*, *Key Concepts*, *Important Points*, and *Quick Revision*.
+- 🎨 **Academic Dark Design System**: Luxury dark design with custom glassmorphism, responsive components, glowing ambient accents, and live interaction states.
 
 ---
 
-## 📁 Directory Structure
+## 🛠️ Tech Stack
 
-```
-d:\StudyForge\
-├── public/                  # Public assets (favicons, SVGs)
-├── src/
-│   ├── app/
-│   │   ├── favicon.ico
-│   │   ├── globals.css      # Dark academic design system & utilities
-│   │   ├── layout.tsx       # Root layout with Navbar, Footer, and Fonts
-│   │   ├── page.tsx         # Main landing page assembling sections
-│   │   └── upload/
-│   │       └── page.tsx     # Preview workspace / upload route
-│   ├── components/
-│   │   ├── layout/
-│   │   │   ├── navbar.tsx   # Top glassmorphic header
-│   │   │   └── footer.tsx   # Site footer & disclaimers
-│   │   └── landing/
-│   │       ├── hero.tsx               # Hero section & mock interface
-│   │       ├── how-it-works.tsx       # 3-step visual guide
-│   │       ├── study-pack-preview.tsx # Interactive live showcase
-│   │       ├── features-grid.tsx      # 6 feature cards
-│   │       ├── why-studyforge.tsx     # Comparison grid
-│   │       └── cta-section.tsx        # Bottom CTA banner
-│   └── lib/
-│       └── utils.ts         # Class name helper cn()
-├── package.json
-├── tsconfig.json
-├── next.config.ts
-├── postcss.config.mjs
-└── README.md
+- **Framework**: [Next.js 16](https://nextjs.org/) (App Router, Server & Client Components)
+- **Library**: [React 19](https://react.dev/)
+- **Language**: [TypeScript](https://www.typescriptlang.org/)
+- **AI Model**: [Google Gemini API](https://ai.google.dev/) (`gemini-2.5-flash` via REST API)
+- **Styling**: Tailwind CSS v4, PostCSS, Lucide React icons
+- **Text Processing**: `pdf-parse`
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- **Node.js**: v18.17 or higher
+- **npm**: v9 or higher
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Snehanshusarangi/StudyForge.git
+cd StudyForge
 ```
 
----
+### 2. Install Dependencies
 
-## 🏃 Getting Started & Verification
+```bash
+npm install
+```
 
-### Running the Development Server
+### 3. Configure Environment Variables
+
+> ⚠️ **IMPORTANT SECURITY NOTICE**: `.env.local` contains your local credentials and is strictly local-only. It must **NEVER** be committed to Git or pushed to remote repositories.
+
+Create a `.env.local` file in the project root based on `.env.example`:
+
+```bash
+cp .env.example .env.local
+```
+
+Open `.env.local` and add your Google Gemini API key:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+### 4. Run the Development Server
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser to view the application.
+Open [http://localhost:3000](http://localhost:3000) in your browser to view and test the application.
 
-### Validation Commands
+---
+
+## 📁 Project Structure
+
+```
+StudyForge/
+├── public/                  # Static web assets and graphics
+├── src/
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── extract-text/ # PDF text extraction API endpoint
+│   │   │   └── generate-summary/ # Gemini AI summary API endpoint
+│   │   ├── upload/          # PDF upload & summary workspace route
+│   │   ├── globals.css      # Dark design system tokens & glassmorphism
+│   │   ├── layout.tsx       # Root layout component
+│   │   └── page.tsx         # Main landing page
+│   ├── components/
+│   │   ├── landing/         # Product landing page components
+│   │   └── layout/          # Navbar & Footer layout components
+│   └── lib/                 # Shared utilities
+├── .env.example             # Safe environment variable template
+├── .gitignore               # Ignored files & environment protection
+├── DEVELOPMENT.md           # Internal development history & milestone logs
+├── next.config.ts           # Next.js configuration
+├── package.json             # Project scripts & dependencies
+└── tsconfig.json            # TypeScript configuration
+```
+
+---
+
+## 🧪 Verification & Quality Checks
+
+Run the following commands to verify code quality and build stability:
 
 ```bash
 # Type checking
 npx tsc --noEmit
 
-# Linting
+# Code linting
 npm run lint
 
-# Production Build
+# Production build
 npm run build
 ```
 
 ---
 
-## 📌 Future Roadmap
+## 🗺️ Feature Roadmap
 
-- **Milestone 2**: Supabase Authentication & User Workspace Dashboard
-- **Milestone 3**: PDF Document Upload, Parsing & OCR Engine
-- **Milestone 4**: Gemini AI Study Pack Generation Pipeline
-- **Milestone 5**: Interactive Practice Engine, Mock Tests & Flashcard Spaced Repetition
+- ✅ **Available Now**
+  - Interactive academic landing page with dark design system.
+  - Drag-and-drop PDF document upload & client validation.
+  - Server-side PDF text extraction engine.
+  - Google Gemini AI study summary generation.
+  - Exam-focused structured Markdown output rendering.
+
+- 🚧 **In Active Development**
+  - Interactive Study Pack Generation (Multiple Choice Questions, Flashcards, 2/5/10 Mark Q&As).
+
+- 🔮 **Planned Features**
+  - Supabase User Authentication & Saved Dashboard Workspaces.
+  - Spaced Repetition Active Recall Engine.
+  - Multi-document syllabus search and collection support.
+
+---
+
+## 📄 Documentation & Contribution
+
+For detailed internal development records, milestone history, and architectural notes, please see [DEVELOPMENT.md](DEVELOPMENT.md).
