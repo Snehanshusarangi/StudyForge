@@ -18,6 +18,7 @@ import {
   Brain,
   Loader2,
   RefreshCw,
+  GraduationCap,
 } from "lucide-react";
 
 interface ExtractionResult {
@@ -46,11 +47,20 @@ export default function UploadPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [copied, setCopied] = useState(false);
 
-  // AI Summary state
+  // Active AI Hub tab: 'summary' | 'notes'
+  const [activeTab, setActiveTab] = useState<"summary" | "notes">("summary");
+
+  // AI Summary state (Milestone 2B)
   const [summary, setSummary] = useState<string | null>(null);
   const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [summaryCopied, setSummaryCopied] = useState(false);
+
+  // AI Study Notes state (Milestone 3A)
+  const [notes, setNotes] = useState<string | null>(null);
+  const [isGeneratingNotes, setIsGeneratingNotes] = useState(false);
+  const [notesError, setNotesError] = useState<string | null>(null);
+  const [notesCopied, setNotesCopied] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -143,7 +153,7 @@ export default function UploadPage() {
     }
   };
 
-  // Generate AI Summary from extracted text
+  // Generate AI Summary from extracted text (Milestone 2B)
   const handleGenerateSummary = async () => {
     if (!result?.text || isGeneratingSummary) return;
 
@@ -162,16 +172,48 @@ export default function UploadPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to generate AI summary.");
+        throw new Error(data.error || "Gemini AI is temporarily busy. Please try again in a moment.");
       }
 
       setSummary(data.summary);
     } catch (err: unknown) {
       const errorMsg =
-        err instanceof Error ? err.message : "An unexpected error occurred while generating summary.";
+        err instanceof Error ? err.message : "Gemini AI is temporarily busy. Please try again in a moment.";
       setSummaryError(errorMsg);
     } finally {
       setIsGeneratingSummary(false);
+    }
+  };
+
+  // Generate AI Study Notes from extracted text (Milestone 3A)
+  const handleGenerateNotes = async () => {
+    if (!result?.text || isGeneratingNotes) return;
+
+    setIsGeneratingNotes(true);
+    setNotesError(null);
+
+    try {
+      const response = await fetch("/api/generate-notes", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ text: result.text }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Gemini AI is temporarily busy. Please try again in a moment.");
+      }
+
+      setNotes(data.notes);
+    } catch (err: unknown) {
+      const errorMsg =
+        err instanceof Error ? err.message : "Gemini AI is temporarily busy. Please try again in a moment.";
+      setNotesError(errorMsg);
+    } finally {
+      setIsGeneratingNotes(false);
     }
   };
 
@@ -183,6 +225,10 @@ export default function UploadPage() {
     setSummary(null);
     setSummaryError(null);
     setIsGeneratingSummary(false);
+    setNotes(null);
+    setNotesError(null);
+    setIsGeneratingNotes(false);
+    setActiveTab("summary");
     setUiState("empty");
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -201,6 +247,13 @@ export default function UploadPage() {
     navigator.clipboard.writeText(summary);
     setSummaryCopied(true);
     setTimeout(() => setSummaryCopied(false), 2000);
+  };
+
+  const handleCopyNotes = () => {
+    if (!notes) return;
+    navigator.clipboard.writeText(notes);
+    setNotesCopied(true);
+    setTimeout(() => setNotesCopied(false), 2000);
   };
 
   // Filter text for search in preview
@@ -226,7 +279,7 @@ export default function UploadPage() {
         </Link>
         <div className="flex items-center gap-2 text-xs text-indigo-400 font-semibold bg-indigo-500/10 border border-indigo-500/20 px-3 py-1 rounded-full">
           <BookOpen className="w-3.5 h-3.5" />
-          <span>Milestone 2B: AI Study Summary</span>
+          <span>Milestone 3A: AI Study Notes & Summary</span>
         </div>
       </div>
 
@@ -237,7 +290,7 @@ export default function UploadPage() {
             Study Material <span className="text-gradient-primary">AI Hub</span>
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Upload your PDF textbook chapter or lecture notes. StudyForge extracts text locally and generates AI-powered study summaries.
+            Upload your PDF textbook chapter or lecture notes. StudyForge extracts text server-side and generates AI-powered summaries and structured study notes.
           </p>
         </div>
 
@@ -378,29 +431,42 @@ export default function UploadPage() {
             </div>
 
             {/* ========================================================= */}
-            {/* ------------ SECTION: AI STUDY SUMMARY GENERATION ------------ */}
+            {/* ------------ SECTION: AI GENERATION HUB ------------------ */}
             {/* ========================================================= */}
             <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-b from-indigo-950/40 to-slate-900/90 border border-indigo-500/30 space-y-6 shadow-2xl shadow-indigo-950/50">
+              
+              {/* Tab Navigation Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-indigo-500/20 pb-5">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-2xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 shadow-lg shadow-indigo-500/10">
-                    <Brain className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                      <span>AI Study Summary</span>
-                      <span className="text-[10px] font-mono font-semibold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full">
-                        Powered by Gemini
-                      </span>
-                    </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Generate an exam-oriented study outline, main topics, and quick revision notes.
-                    </p>
-                  </div>
+                <div className="flex items-center gap-2 p-1 bg-slate-900/90 rounded-2xl border border-slate-800 self-start">
+                  <button
+                    onClick={() => setActiveTab("summary")}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                      activeTab === "summary"
+                        ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
+                        : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                    }`}
+                  >
+                    <Brain className="w-4 h-4" />
+                    <span>AI Study Summary</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("notes")}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                      activeTab === "notes"
+                        ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
+                        : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                    }`}
+                  >
+                    <GraduationCap className="w-4 h-4" />
+                    <span>AI Study Notes</span>
+                    <span className="text-[9px] bg-violet-400/20 text-violet-300 border border-violet-400/30 px-1.5 py-0.5 rounded-full font-mono uppercase">
+                      New
+                    </span>
+                  </button>
                 </div>
 
-                {/* Generate / Regenerate Action Button */}
-                {summary && (
+                {/* Regenerate Action Button for Active Tab */}
+                {activeTab === "summary" && summary && (
                   <button
                     onClick={handleGenerateSummary}
                     disabled={isGeneratingSummary}
@@ -410,88 +476,198 @@ export default function UploadPage() {
                     <span>Regenerate Summary</span>
                   </button>
                 )}
+
+                {activeTab === "notes" && notes && (
+                  <button
+                    onClick={handleGenerateNotes}
+                    disabled={isGeneratingNotes}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-bold transition-all disabled:opacity-50 shrink-0 self-start sm:self-auto"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isGeneratingNotes ? "animate-spin" : ""}`} />
+                    <span>Regenerate Notes</span>
+                  </button>
+                )}
               </div>
 
-              {/* Initial State: Button to Generate */}
-              {!summary && !isGeneratingSummary && !summaryError && (
-                <div className="py-6 text-center space-y-4">
-                  <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
-                    Ready to summarize <strong className="text-indigo-300">{result.filename}</strong> ({result.wordCount.toLocaleString()} words). Click below to create your AI study summary.
-                  </p>
-                  <button
-                    onClick={handleGenerateSummary}
-                    className="px-8 py-3.5 rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-xl shadow-indigo-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all inline-flex items-center gap-2"
-                  >
-                    <Sparkles className="w-4 h-4 text-indigo-200" />
-                    <span>Generate AI Summary</span>
-                  </button>
-                </div>
-              )}
-
-              {/* Loading State */}
-              {isGeneratingSummary && (
-                <div className="py-12 text-center space-y-4">
-                  <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
-                    <Loader2 className="w-7 h-7 animate-spin text-indigo-400" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-white">
-                      Generating Exam Study Summary...
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                      Analyzing source concepts, structuring main topics, key points, and quick revision takeaways.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Error State */}
-              {summaryError && !isGeneratingSummary && (
-                <div className="p-5 rounded-2xl bg-rose-950/40 border border-rose-500/40 space-y-4">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-                    <div>
-                      <h4 className="text-xs font-bold text-rose-200">
-                        AI Summary Generation Failed
-                      </h4>
-                      <p className="text-xs text-rose-300/90 mt-1 leading-relaxed">
-                        {summaryError}
+              {/* TAB 1: AI STUDY SUMMARY (Milestone 2B) */}
+              {activeTab === "summary" && (
+                <div className="space-y-6">
+                  {/* Initial State */}
+                  {!summary && !isGeneratingSummary && !summaryError && (
+                    <div className="py-6 text-center space-y-4">
+                      <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
+                        Ready to summarize <strong className="text-indigo-300">{result.filename}</strong> ({result.wordCount.toLocaleString()} words). Click below to create your AI study summary.
                       </p>
+                      <button
+                        onClick={handleGenerateSummary}
+                        className="px-8 py-3.5 rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-xl shadow-indigo-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all inline-flex items-center gap-2"
+                      >
+                        <Sparkles className="w-4 h-4 text-indigo-200" />
+                        <span>Generate AI Summary</span>
+                      </button>
                     </div>
-                  </div>
-                  <button
-                    onClick={handleGenerateSummary}
-                    className="px-4 py-2 rounded-xl bg-rose-900/40 hover:bg-rose-900/60 border border-rose-700/50 text-xs font-semibold text-rose-200 transition-colors inline-flex items-center gap-2"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Try Again</span>
-                  </button>
+                  )}
+
+                  {/* Loading State */}
+                  {isGeneratingSummary && (
+                    <div className="py-12 text-center space-y-4">
+                      <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
+                        <Loader2 className="w-7 h-7 animate-spin text-indigo-400" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-white">
+                          Generating Exam Study Summary...
+                        </h3>
+                        <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                          Analyzing source concepts, structuring main topics, key points, and quick revision takeaways.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Error State */}
+                  {summaryError && !isGeneratingSummary && (
+                    <div className="p-5 rounded-2xl bg-rose-950/40 border border-rose-500/40 space-y-4">
+                      <div className="flex items-start gap-3">
+                        <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                        <div>
+                          <h4 className="text-xs font-bold text-rose-200">
+                            AI Generation Service Notice
+                          </h4>
+                          <p className="text-xs text-rose-300/90 mt-1 leading-relaxed">
+                            {summaryError}
+                          </p>
+                          <p className="text-[11px] text-slate-400 mt-1.5">
+                            Your extracted PDF material is saved and intact. Click below to retry.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={handleGenerateSummary}
+                        className="px-4 py-2 rounded-xl bg-rose-900/40 hover:bg-rose-900/60 border border-rose-700/50 text-xs font-semibold text-rose-200 transition-colors inline-flex items-center gap-2"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Try Again</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Display Generated AI Summary */}
+                  {summary && !isGeneratingSummary && (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-mono text-slate-400">
+                          Study Summary Output
+                        </span>
+                        <button
+                          onClick={handleCopySummary}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-xs font-semibold text-slate-300 border border-slate-800 transition-colors"
+                        >
+                          {summaryCopied ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-slate-400" />
+                          )}
+                          <span>{summaryCopied ? "Copied" : "Copy Summary"}</span>
+                        </button>
+                      </div>
+
+                      <div className="bg-[#090d16] rounded-2xl p-6 border border-slate-800 max-h-[500px] overflow-y-auto selection:bg-indigo-500/30">
+                        <FormattedSummary text={summary} />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {/* Display Generated AI Summary */}
-              {summary && !isGeneratingSummary && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-slate-400">
-                      Study Summary Output
-                    </span>
-                    <button
-                      onClick={handleCopySummary}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-xs font-semibold text-slate-300 border border-slate-800 transition-colors"
-                    >
-                      {summaryCopied ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5 text-slate-400" />
-                      )}
-                      <span>{summaryCopied ? "Copied" : "Copy Summary"}</span>
-                    </button>
-                  </div>
+              {/* TAB 2: AI STUDY NOTES (Milestone 3A) */}
+              {activeTab === "notes" && (
+                <div className="space-y-6">
+                  {/* Initial State */}
+                  {!notes && !isGeneratingNotes && !notesError && (
+                    <div className="py-6 text-center space-y-4">
+                      <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
+                        Generate structured, exam-oriented study notes from <strong className="text-indigo-300">{result.filename}</strong>. Includes topic breakdowns, key concepts, definitions, formulas, and high-yield exam reminders.
+                      </p>
+                      <button
+                        onClick={handleGenerateNotes}
+                        className="px-8 py-3.5 rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-xl shadow-indigo-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all inline-flex items-center gap-2"
+                      >
+                        <Sparkles className="w-4 h-4 text-indigo-200" />
+                        <span>Generate AI Study Notes</span>
+                      </button>
+                    </div>
+                  )}
 
-                  <div className="bg-[#090d16] rounded-2xl p-6 border border-slate-800 max-h-[500px] overflow-y-auto selection:bg-indigo-500/30">
-                    <FormattedSummary text={summary} />
-                  </div>
+                  {/* Loading State */}
+                  {isGeneratingNotes && (
+                    <div className="py-12 text-center space-y-4">
+                      <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
+                        <Loader2 className="w-7 h-7 animate-spin text-indigo-400" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-white">
+                          Generating Exam-Oriented Study Notes...
+                        </h3>
+                        <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                          Extracting key concepts, formulas, definitions, and high-yield revision topics strictly from your material.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Error State */}
+                  {notesError && !isGeneratingNotes && (
+                    <div className="p-5 rounded-2xl bg-rose-950/40 border border-rose-500/40 space-y-4">
+                      <div className="flex items-start gap-3">
+                        <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                        <div>
+                          <h4 className="text-xs font-bold text-rose-200">
+                            AI Generation Service Notice
+                          </h4>
+                          <p className="text-xs text-rose-300/90 mt-1 leading-relaxed">
+                            {notesError}
+                          </p>
+                          <p className="text-[11px] text-slate-400 mt-1.5">
+                            Your extracted PDF material is saved and intact. Click below to retry.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={handleGenerateNotes}
+                        className="px-4 py-2 rounded-xl bg-rose-900/40 hover:bg-rose-900/60 border border-rose-700/50 text-xs font-semibold text-rose-200 transition-colors inline-flex items-center gap-2"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Try Again</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Display Generated AI Study Notes */}
+                  {notes && !isGeneratingNotes && (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-mono text-slate-400">
+                          Structured Study Notes Output
+                        </span>
+                        <button
+                          onClick={handleCopyNotes}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-xs font-semibold text-slate-300 border border-slate-800 transition-colors"
+                        >
+                          {notesCopied ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-slate-400" />
+                          )}
+                          <span>{notesCopied ? "Copied" : "Copy Notes"}</span>
+                        </button>
+                      </div>
+
+                      <div className="bg-[#090d16] rounded-2xl p-6 border border-slate-800 max-h-[500px] overflow-y-auto selection:bg-indigo-500/30">
+                        <FormattedSummary text={notes} />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -647,4 +823,3 @@ function FormattedSummary({ text }: { text: string }) {
     </div>
   );
 }
-

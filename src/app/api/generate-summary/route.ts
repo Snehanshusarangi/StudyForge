@@ -1,27 +1,12 @@
 import { NextResponse } from "next/server";
-
-// Single-constant model configuration (easily customizable or overridable via env)
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+import { callGeminiWithRetry } from "@/lib/gemini";
 
 // Maximum character limit for input text (~35,000 characters fits comfortably in prompt limits)
 const MAX_INPUT_CHARACTERS = 35000;
 
 export async function POST(request: Request) {
   try {
-    // 1. Read & validate GEMINI_API_KEY from environment variables
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-
-    if (!apiKey || apiKey === "YOUR_API_KEY_HERE") {
-      return NextResponse.json(
-        {
-          error:
-            "GEMINI_API_KEY is not configured. Please add your real Gemini API key to .env.local file.",
-        },
-        { status: 400 }
-      );
-    }
-
-    // 2. Parse request JSON payload
+    // 1. Parse request JSON payload
     let body: { text?: string };
     try {
       body = await request.json();
@@ -34,7 +19,7 @@ export async function POST(request: Request) {
 
     const { text } = body;
 
-    // 3. Validate extracted text
+    // 2. Validate extracted text
     if (!text || typeof text !== "string" || text.trim().length === 0) {
       return NextResponse.json(
         { error: "No extracted PDF text provided. Please extract text from a PDF document first." },
@@ -42,7 +27,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 4. Safe text-length handling (truncation if needed)
+    // 3. Safe text-length handling (truncation if needed)
     let processedText = text.trim();
     let isTruncated = false;
 
@@ -51,7 +36,7 @@ export async function POST(request: Request) {
       isTruncated = true;
     }
 
-    // 5. Construct StudyForge system prompt & input payload
+    // 4. Construct StudyForge system prompt & input payload
     const systemPrompt = `You are StudyForge, an academic study assistant. Your goal is to generate a comprehensive, clear, and exam-oriented summary strictly based on the provided document text.
 
 Rules:
@@ -86,71 +71,31 @@ ${isTruncated ? "\n\n[Note: Source text was truncated for performance due to len
 
 Generate the complete study summary adhering strictly to the requested section layout.`;
 
-    // 6. Call Google Gemini REST API
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
-
-    const geminiResponse = await fetch(apiUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: `${systemPrompt}\n\n${userContent}` }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.3,
-          maxOutputTokens: 4096,
-        },
-      }),
+    // 5. Call Google Gemini REST API with retry handling
+    const { text: generatedSummary, modelUsed } = await callGeminiWithRetry({
+      systemPrompt,
+      userContent,
+      temperature: 0.3,
+      maxOutputTokens: 4096,
     });
 
-    if (!geminiResponse.ok) {
-      const errorData = await geminiResponse.json().catch(() => null);
-      console.error("Gemini API Error details:", errorData);
-
-      const errorMessage =
-        errorData?.error?.message ||
-        `Gemini API request failed with status ${geminiResponse.status}.`;
-
-      return NextResponse.json(
-        { error: errorMessage },
-        { status: geminiResponse.status || 500 }
-      );
-    }
-
-    const data = await geminiResponse.json();
-
-    // 7. Extract generated summary safely
-    const generatedSummary =
-      data.candidates?.[0]?.content?.parts?.[0]?.text;
-
-    if (!generatedSummary) {
-      console.error("Gemini API returned empty output structure:", data);
-      return NextResponse.json(
-        { error: "Received an empty summary response from Gemini API." },
-        { status: 500 }
-      );
-    }
-
-    // 8. Return successful response
+    // 6. Return successful response
     return NextResponse.json({
       success: true,
       summary: generatedSummary,
       truncated: isTruncated,
-      modelUsed: GEMINI_MODEL,
+      modelUsed,
     });
   } catch (err: unknown) {
-    console.error("Generate Summary Internal Error:", err);
     const message =
       err instanceof Error ? err.message : "An unexpected server error occurred.";
 
+    const isClientError =
+      message.includes("GEMINI_API_KEY") || message.includes("No extracted PDF text");
+
     return NextResponse.json(
       { error: message },
-      { status: 500 }
+      { status: isClientError ? 400 : 503 }
     );
   }
 }
