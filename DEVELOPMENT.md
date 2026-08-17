@@ -16,7 +16,8 @@ StudyForge is an academic SaaS platform designed to convert raw study materials 
 | **Milestone 2A** | Real PDF Upload & Text Extraction (`/api/extract-text`) | ✅ Completed |
 | **Milestone 2B** | Gemini AI Study Material Generation (`/api/generate-summary`) | ✅ Completed |
 | **Milestone 3A** | AI Study Notes Generation (`/api/generate-notes`) | ✅ Completed |
-| **Milestone 3B** | Supabase Authentication & Dashboard Workspace | 🔮 Planned |
+| **Milestone 3B** | AI Question Generator (`/api/generate-questions`) | ✅ Completed |
+| **Milestone 3C** | Supabase Authentication & Dashboard Workspace | 🔮 Planned |
 | **Milestone 4** | Full Study Pack Generation (MCQs, Flashcards, 2/5/10 Mark Q&As) | 🔮 Planned |
 | **Milestone 5** | Spaced Repetition Engine & Analytics | 🔮 Planned |
 
@@ -87,7 +88,7 @@ StudyForge is an academic SaaS platform designed to convert raw study materials 
 ### 📝 Milestone 3A: AI Study Notes Generation & AI System Reliability Engine
 
 - **Shared Server-Side Gemini API Engine (`src/lib/gemini.ts`)**:
-  - Extracted modular `callGeminiWithRetry(options)` helper reused by both `/api/generate-summary` and `/api/generate-notes`.
+  - Extracted modular `callGeminiWithRetry(options)` helper reused by `/api/generate-summary`, `/api/generate-notes`, and `/api/generate-questions`.
   - **Exponential Backoff & Jitter Strategy**:
     - Attempt 1: Immediate execution.
     - Attempt 2: ~2 seconds delay (+ jitter).
@@ -108,6 +109,40 @@ StudyForge is an academic SaaS platform designed to convert raw study materials 
 
 ---
 
+### ❓ Milestone 3B: AI Question Generator & Structured Response Engine
+
+- **Structured Questions Types (`src/types/questions.ts`)**:
+  - Defined interfaces for `MCQQuestion` (exactly 4 options, `correctAnswerIndex` 0-3), `ShortAnswerQuestion` (`modelAnswer`, optional `keyPoints`), `LongAnswerQuestion` (`modelAnswer`, `expectedAnswerPoints` array), and composite `QuestionItem`.
+  - Defined request (`GenerateQuestionsRequest`) and response (`GenerateQuestionsResponse`) schemas supporting parameters: `type` (`mcq` | `short` | `long` | `mixed`), `difficulty` (`easy` | `medium` | `hard`), and `count` (`5` | `10` | `15`).
+- **Server-Side Question Generator API (`/api/generate-questions/route.ts`)**:
+  - Strict input validation rejecting invalid types, difficulties, counts, or empty text payloads immediately with HTTP 400.
+  - **Deterministic Mixed Distribution**:
+    - 5 questions: 3 MCQ, 1 Short, 1 Long.
+    - 10 questions: 5 MCQ, 3 Short, 2 Long.
+    - 15 questions: 7 MCQ, 4 Short, 4 Long.
+  - **Strict Server-Side Structural Validator**: Validates that raw Gemini JSON output strictly matches the target schema (exact question count, 4 MCQ options, valid `correctAnswerIndex`, non-empty model answers and expected points). Rejects structural violations with clean application errors.
+  - Integrates `callGeminiWithRetry` with `responseMimeType: "application/json"`.
+- **UI & Answer Visibility Control (`src/app/upload/page.tsx`)**:
+  - 3-Tab AI Hub: **AI Study Summary**, **AI Study Notes**, and **AI Practice Questions**.
+  - Interactive control bar allowing users to select Question Type, Difficulty Level, and Question Count.
+  - **Answer Visibility Privacy**: Correct answer indices, model answers, key points, and explanations remain hidden by default. They are visually revealed only when the user explicitly clicks **"Reveal Answer & Explanation"**.
+
+### ⚡ Gemini 3.6 Flash Model Migration & API Compatibility Upgrade
+
+- **Migration Rationale**:
+  - Upgraded StudyForge from `gemini-2.5-flash` to `gemini-3.6-flash` following Google's deprecation notice for `gemini-2.5-flash` (`"models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.6-flash"`).
+- **Gemini 3.6 REST API Compatibility Adjustments**:
+  - **Sampling Parameter Removal**: Removed `temperature` from `CallGeminiOptions` interface and request `generationConfig` payload across `src/lib/gemini.ts` and all consumer endpoints (`/api/generate-summary`, `/api/generate-notes`, `/api/generate-questions`), adhering to Google's Gemini 3.6 deprecation guidelines for sampling parameters.
+  - **Preserved Configurations**: Retained `maxOutputTokens: 4096` and `responseMimeType: "application/json"` for structured Question generation.
+- **Enhanced Error Classification & Retry Bypass**:
+  - Differentiated transient capacity errors (`503`, `429`, `408`, `500`, `502`, `504`) vs non-transient model configuration errors (`404`, `400`, `401`, `403`).
+  - **Model-Unavailable Bypass**: HTTP 404 / NOT_FOUND errors now fail immediately on Attempt 1 without retrying, returning a developer-safe HTTP 404 error: *"Configured Gemini model (gemini-3.6-flash) is unavailable or deprecated."*
+- **Environment & Fallback Model Update**:
+  - Updated default model fallback in `src/lib/gemini.ts` to `gemini-3.6-flash`.
+  - Updated `.env.example` template to `GEMINI_MODEL=gemini-3.6-flash`.
+
+---
+
 ## 🛠️ Verification & Quality Assurance Record
 
 The pipeline was verified using the following workflow:
@@ -119,18 +154,22 @@ The pipeline was verified using the following workflow:
    - Generated dynamic App Router endpoints:
      - `ƒ /api/extract-text`
      - `ƒ /api/generate-notes`
+     - `ƒ /api/generate-questions`
      - `ƒ /api/generate-summary`
 3. **API Validation Tests**:
-   - Empty input request (`{ text: "" }`) to `/api/generate-notes` returned HTTP 400 immediately on Attempt 1 without unnecessary retries.
-   - Empty input request (`{ text: "" }`) to `/api/generate-summary` returned HTTP 400 immediately on Attempt 1.
-4. **Transient Retry Simulation Suite (`test-retry-simulation.mjs`)**:
-   - **Test 1 (Simulated 503 Recovery)**: Verified 503 UNAVAILABLE status retried on Attempt 1 (+2.2s) and Attempt 2 (+4.5s), successfully recovering on Attempt 3 with HTTP 200.
-   - **Test 2 (Persistent 503 Exhaustion)**: Verified 4 attempts exhausted after exponential backoff (~14.5s total), cleanly returning user-friendly message *"Gemini AI is temporarily busy. Please try again in a moment."*
-   - **Test 3 (Client 400 Non-Transient)**: Verified client 400 error failed immediately on Attempt 1 without triggering retries.
-5. **Regression & Feature Checks**:
-   - `/api/generate-summary` and `/api/generate-notes` returned HTTP 200 with structured outputs.
+   - Invalid type (`essay`), invalid difficulty (`extreme`), invalid count (`20`), and empty text payload requests returned HTTP 400 immediately on Attempt 1 without invoking Gemini.
+4. **Structural Validation Suite (`scratch/test-questions-validation.mjs`)**:
+   - Verified valid 5-count MCQ and 5-count Mixed distributions pass validation cleanly.
+   - Verified malformed MCQs (3 options), invalid indices (index = 5), and missing expected answer points are rejected cleanly by the server-side validator.
+5. **Gemini 3.6 Flash Live Test Suite (`scratch/test_gemini_3_6.ts`)**:
+   - **Test 1 — Summary**: Generated concise academic study summary using `gemini-3.6-flash` (PASSED).
+   - **Test 2 — Notes**: Generated structured exam-oriented study notes using `gemini-3.6-flash` (PASSED).
+   - **Test 3 — Questions**: Generated 5 mixed practice questions (3 MCQ, 1 Short, 1 Long) with `responseMimeType: "application/json"` using `gemini-3.6-flash`. Verified 4 MCQ options, valid `correctAnswerIndex`, model answers, and expected points (PASSED).
+   - **Test 4 — Transient 503 Retry**: Verified transient HTTP 503 errors trigger exponential backoff retries with jitter and succeed upon availability (PASSED).
+   - **Test 5 — 404 Model Unavailable Bypass**: Verified HTTP 404 / NOT_FOUND errors fail immediately on Attempt 1 without entering the retry loop (PASSED).
 6. **Security & Zero-Leakage Audit**:
-   - Verified no API keys, request bodies, or user PDF text appear in server console output, client network payloads, or logs.
+   - Verified no API keys, authorization headers, raw Gemini responses with sensitive data, internal stack traces, or PDF text appear in server console output, client network payloads, or logs.
+   - Verified `.env.local` remains ignored by Git and `GEMINI_API_KEY` is not staged or exposed.
 
 ---
 

@@ -1,18 +1,30 @@
 # StudyForge — AI-Powered Academic Study Assistant
 
-> **Transform unorganized lecture notes, textbook PDFs, and syllabi into structured, exam-ready study packs.**
+> **Transform unorganized lecture notes, textbook PDFs, and study materials into structured, exam-ready study packs.**
 
-StudyForge is an academic platform designed to streamline study workflows. Upload your study documents to extract text and generate structured, high-yield revision summaries powered by Google Gemini AI.
+StudyForge is an academic platform designed to streamline study workflows. Upload your study documents to extract text server-side and generate high-yield revision summaries, structured study notes, and customizable practice questions powered by Google Gemini AI.
 
 ---
 
 ## ✨ Current Capabilities & Key Features
 
-- 📄 **PDF Document Processing**: Drag-and-drop file upload interface with client-side file validation (PDF format, up to 10MB).
-- 🔍 **Server-Side PDF Text Extraction**: High-performance text extraction engine using `pdf-parse`.
-- 🤖 **Gemini AI Study Summarization**: Server-side integration with Google Gemini AI (`gemini-2.5-flash`) generating structured academic study summaries.
-- 📌 **Exam-Oriented Layout**: Structured output sections including *Main Topics*, *Key Concepts*, *Important Points*, and *Quick Revision*.
-- 🎨 **Academic Dark Design System**: Luxury dark design with custom glassmorphism, responsive components, glowing ambient accents, and live interaction states.
+- 📄 **PDF Document Processing**: Drag-and-drop file upload interface with client-side validation (PDF format, up to 10MB).
+- 🔍 **Server-Side PDF Text Extraction**: High-performance text extraction engine powered by `pdf-parse`.
+- 🤖 **AI Study Summary**: Generates structured revision summaries with main topics, key concepts, key takeaways, and quick revision lists.
+- 🎓 **AI Study Notes**: Generates exam-oriented study notes with topic breakdowns, definitions, principles, conditional formulas, and high-yield exam reminders.
+- ❓ **AI Practice Question Generator**:
+  - **Question Types**: Multiple Choice Questions (MCQ), Short Answer, Long Answer, and Mixed distributions.
+  - **Difficulty Levels**: Easy, Medium, and Hard presets.
+  - **Question Presets**: 5, 10, or 15 questions per set.
+  - **Interactive Reveal UI**: Answers, model solutions, key points, and rationales remain hidden until explicitly revealed by the user.
+- 🎯 **Source-Grounded AI Generation**: Strictly grounds AI output in the provided document text to eliminate unsupported external facts.
+- 🎨 **Academic Luxury Dark Design System**: Luxury dark design with custom glassmorphism, responsive components, glowing ambient accents, and live interaction states.
+
+---
+
+## 🤖 AI Model Integration
+
+StudyForge uses **Google Gemini 3.6 Flash** (`gemini-3.6-flash`) via the REST API for all server-side AI study material generation, structured JSON output, and intelligent content processing.
 
 ---
 
@@ -21,9 +33,15 @@ StudyForge is an academic platform designed to streamline study workflows. Uploa
 - **Framework**: [Next.js 16](https://nextjs.org/) (App Router, Server & Client Components)
 - **Library**: [React 19](https://react.dev/)
 - **Language**: [TypeScript](https://www.typescriptlang.org/)
-- **AI Model**: [Google Gemini API](https://ai.google.dev/) (`gemini-2.5-flash` via REST API)
+- **AI Engine**: [Google Gemini API](https://ai.google.dev/) (`gemini-3.6-flash` via REST API)
 - **Styling**: Tailwind CSS v4, PostCSS, Lucide React icons
 - **Text Processing**: `pdf-parse`
+
+---
+
+## 📊 Project Status
+
+The core AI study-generation workflow (PDF text extraction, AI Study Summary, AI Study Notes, and AI Practice Question Generator) is implemented and verified. StudyForge remains under active development.
 
 ---
 
@@ -49,20 +67,20 @@ npm install
 
 ### 3. Configure Environment Variables
 
-> ⚠️ **IMPORTANT SECURITY NOTICE**: `.env.local` contains your local credentials and is strictly local-only. It must **NEVER** be committed to Git or pushed to remote repositories.
-
 Create a `.env.local` file in the project root based on `.env.example`:
 
 ```bash
 cp .env.example .env.local
 ```
 
-Open `.env.local` and add your Google Gemini API key:
+Configure your Google Gemini API key in `.env.local`:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.6-flash
 ```
+
+> ⚠️ **SECURITY NOTICE**: `.env.local` contains private server credentials and is strictly local-only. Never commit `.env.local` or expose `GEMINI_API_KEY` on client-side code.
 
 ### 4. Run the Development Server
 
@@ -70,48 +88,17 @@ GEMINI_MODEL=gemini-2.5-flash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser to view and test the application.
-
----
-
-## 📁 Project Structure
-
-```
-StudyForge/
-├── public/                  # Static web assets and graphics
-├── src/
-│   ├── app/
-│   │   ├── api/
-│   │   │   ├── extract-text/ # PDF text extraction API endpoint
-│   │   │   └── generate-summary/ # Gemini AI summary API endpoint
-│   │   ├── upload/          # PDF upload & summary workspace route
-│   │   ├── globals.css      # Dark design system tokens & glassmorphism
-│   │   ├── layout.tsx       # Root layout component
-│   │   └── page.tsx         # Main landing page
-│   ├── components/
-│   │   ├── landing/         # Product landing page components
-│   │   └── layout/          # Navbar & Footer layout components
-│   └── lib/                 # Shared utilities
-├── .env.example             # Safe environment variable template
-├── .gitignore               # Ignored files & environment protection
-├── DEVELOPMENT.md           # Internal development history & milestone logs
-├── next.config.ts           # Next.js configuration
-├── package.json             # Project scripts & dependencies
-└── tsconfig.json            # TypeScript configuration
-```
+Open [http://localhost:3000](http://localhost:3000) in your browser to test the application.
 
 ---
 
 ## 🧪 Verification & Quality Checks
 
-Run the following commands to verify code quality and build stability:
+Run the following commands to verify type safety and build stability:
 
 ```bash
-# Type checking
+# TypeScript type checking
 npx tsc --noEmit
-
-# Code linting
-npm run lint
 
 # Production build
 npm run build
@@ -119,25 +106,14 @@ npm run build
 
 ---
 
-## 🗺️ Feature Roadmap
+## 🔐 Security & Best Practices
 
-- ✅ **Available Now**
-  - Interactive academic landing page with dark design system.
-  - Drag-and-drop PDF document upload & client validation.
-  - Server-side PDF text extraction engine.
-  - Google Gemini AI study summary generation.
-  - Exam-focused structured Markdown output rendering.
-
-- 🚧 **In Active Development**
-  - Interactive Study Pack Generation (Multiple Choice Questions, Flashcards, 2/5/10 Mark Q&As).
-
-- 🔮 **Planned Features**
-  - Supabase User Authentication & Saved Dashboard Workspaces.
-  - Spaced Repetition Active Recall Engine.
-  - Multi-document syllabus search and collection support.
+- Credentials (`GEMINI_API_KEY`) remain strictly server-side and are never exposed to browser clients or network payloads.
+- `.env.local` is excluded from version control via `.gitignore`.
+- Error messages are sanitized to avoid exposing internal API keys, authorization headers, or sensitive source text.
 
 ---
 
-## 📄 Documentation & Contribution
+## 📄 Technical Documentation
 
-For detailed internal development records, milestone history, and architectural notes, please see [DEVELOPMENT.md](DEVELOPMENT.md).
+For detailed internal development records, milestone logs, and technical history, see [DEVELOPMENT.md](DEVELOPMENT.md).

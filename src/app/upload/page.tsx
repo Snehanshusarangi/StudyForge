@@ -19,7 +19,16 @@ import {
   Loader2,
   RefreshCw,
   GraduationCap,
+  HelpCircle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
+import {
+  QuestionType,
+  QuestionDifficulty,
+  QuestionCount,
+  QuestionItem,
+} from "@/types/questions";
 
 interface ExtractionResult {
   filename: string;
@@ -47,8 +56,8 @@ export default function UploadPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [copied, setCopied] = useState(false);
 
-  // Active AI Hub tab: 'summary' | 'notes'
-  const [activeTab, setActiveTab] = useState<"summary" | "notes">("summary");
+  // Active AI Hub tab: 'summary' | 'notes' | 'questions'
+  const [activeTab, setActiveTab] = useState<"summary" | "notes" | "questions">("summary");
 
   // AI Summary state (Milestone 2B)
   const [summary, setSummary] = useState<string | null>(null);
@@ -61,6 +70,15 @@ export default function UploadPage() {
   const [isGeneratingNotes, setIsGeneratingNotes] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
   const [notesCopied, setNotesCopied] = useState(false);
+
+  // AI Question Generator state (Milestone 3B)
+  const [questionsType, setQuestionsType] = useState<QuestionType>("mixed");
+  const [questionsDifficulty, setQuestionsDifficulty] = useState<QuestionDifficulty>("medium");
+  const [questionsCount, setQuestionsCount] = useState<QuestionCount>(5);
+  const [questions, setQuestions] = useState<QuestionItem[] | null>(null);
+  const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
+  const [questionsError, setQuestionsError] = useState<string | null>(null);
+  const [revealedAnswers, setRevealedAnswers] = useState<Record<string, boolean>>({});
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -217,6 +235,52 @@ export default function UploadPage() {
     }
   };
 
+  // Generate AI Questions from extracted text (Milestone 3B)
+  const handleGenerateQuestions = async () => {
+    if (!result?.text || isGeneratingQuestions) return;
+
+    setIsGeneratingQuestions(true);
+    setQuestionsError(null);
+    setRevealedAnswers({});
+
+    try {
+      const response = await fetch("/api/generate-questions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          text: result.text,
+          type: questionsType,
+          difficulty: questionsDifficulty,
+          count: questionsCount,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || "Gemini AI is temporarily busy or generated invalid structure. Please try again in a moment."
+        );
+      }
+
+      setQuestions(data.questions);
+    } catch (err: unknown) {
+      const errorMsg =
+        err instanceof Error
+          ? err.message
+          : "Gemini AI is temporarily busy. Please try again in a moment.";
+      setQuestionsError(errorMsg);
+    } finally {
+      setIsGeneratingQuestions(false);
+    }
+  };
+
+  const toggleRevealAnswer = (id: string) => {
+    setRevealedAnswers((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
   const handleReset = () => {
     setFile(null);
     setResult(null);
@@ -228,6 +292,10 @@ export default function UploadPage() {
     setNotes(null);
     setNotesError(null);
     setIsGeneratingNotes(false);
+    setQuestions(null);
+    setQuestionsError(null);
+    setIsGeneratingQuestions(false);
+    setRevealedAnswers({});
     setActiveTab("summary");
     setUiState("empty");
     if (fileInputRef.current) {
@@ -279,7 +347,7 @@ export default function UploadPage() {
         </Link>
         <div className="flex items-center gap-2 text-xs text-indigo-400 font-semibold bg-indigo-500/10 border border-indigo-500/20 px-3 py-1 rounded-full">
           <BookOpen className="w-3.5 h-3.5" />
-          <span>Milestone 3A: AI Study Notes & Summary</span>
+          <span>Milestone 3B: AI Questions, Notes & Summary</span>
         </div>
       </div>
 
@@ -290,7 +358,7 @@ export default function UploadPage() {
             Study Material <span className="text-gradient-primary">AI Hub</span>
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Upload your PDF textbook chapter or lecture notes. StudyForge extracts text server-side and generates AI-powered summaries and structured study notes.
+            Upload your PDF textbook chapter or lecture notes. StudyForge extracts text server-side and generates AI-powered summaries, structured notes, and practice questions.
           </p>
         </div>
 
@@ -437,10 +505,10 @@ export default function UploadPage() {
               
               {/* Tab Navigation Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-indigo-500/20 pb-5">
-                <div className="flex items-center gap-2 p-1 bg-slate-900/90 rounded-2xl border border-slate-800 self-start">
+                <div className="flex items-center gap-1.5 p-1 bg-slate-900/90 rounded-2xl border border-slate-800 self-start flex-wrap">
                   <button
                     onClick={() => setActiveTab("summary")}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
                       activeTab === "summary"
                         ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
                         : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
@@ -449,9 +517,10 @@ export default function UploadPage() {
                     <Brain className="w-4 h-4" />
                     <span>AI Study Summary</span>
                   </button>
+
                   <button
                     onClick={() => setActiveTab("notes")}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
                       activeTab === "notes"
                         ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
                         : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
@@ -459,6 +528,18 @@ export default function UploadPage() {
                   >
                     <GraduationCap className="w-4 h-4" />
                     <span>AI Study Notes</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab("questions")}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                      activeTab === "questions"
+                        ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
+                        : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                    }`}
+                  >
+                    <HelpCircle className="w-4 h-4" />
+                    <span>AI Practice Questions</span>
                     <span className="text-[9px] bg-violet-400/20 text-violet-300 border border-violet-400/30 px-1.5 py-0.5 rounded-full font-mono uppercase">
                       New
                     </span>
@@ -485,6 +566,17 @@ export default function UploadPage() {
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isGeneratingNotes ? "animate-spin" : ""}`} />
                     <span>Regenerate Notes</span>
+                  </button>
+                )}
+
+                {activeTab === "questions" && questions && (
+                  <button
+                    onClick={handleGenerateQuestions}
+                    disabled={isGeneratingQuestions}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-bold transition-all disabled:opacity-50 shrink-0 self-start sm:self-auto"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isGeneratingQuestions ? "animate-spin" : ""}`} />
+                    <span>Regenerate Questions</span>
                   </button>
                 )}
               </div>
@@ -670,6 +762,323 @@ export default function UploadPage() {
                   )}
                 </div>
               )}
+
+              {/* TAB 3: AI PRACTICE QUESTIONS (Milestone 3B) */}
+              {activeTab === "questions" && (
+                <div className="space-y-6">
+                  {/* Configuration Controls Bar */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      {/* Question Type Control */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">
+                          Question Type
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#0b101d] rounded-xl border border-slate-800">
+                          {(
+                            [
+                              { id: "mixed", label: "Mixed" },
+                              { id: "mcq", label: "MCQ" },
+                              { id: "short", label: "Short" },
+                              { id: "long", label: "Long" },
+                            ] as const
+                          ).map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => setQuestionsType(item.id)}
+                              className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all ${
+                                questionsType === item.id
+                                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Difficulty Control */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">
+                          Difficulty Level
+                        </label>
+                        <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#0b101d] rounded-xl border border-slate-800">
+                          {(
+                            [
+                              { id: "easy", label: "Easy" },
+                              { id: "medium", label: "Medium" },
+                              { id: "hard", label: "Hard" },
+                            ] as const
+                          ).map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => setQuestionsDifficulty(item.id)}
+                              className={`py-1.5 px-2 rounded-lg text-xs font-semibold capitalize transition-all ${
+                                questionsDifficulty === item.id
+                                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Count Control */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">
+                          Number of Questions
+                        </label>
+                        <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#0b101d] rounded-xl border border-slate-800">
+                          {([5, 10, 15] as const).map((num) => (
+                            <button
+                              key={num}
+                              type="button"
+                              onClick={() => setQuestionsCount(num)}
+                              className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all ${
+                                questionsCount === num
+                                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                              }`}
+                            >
+                              {num} Qs
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {!questions && !isGeneratingQuestions && (
+                      <button
+                        onClick={handleGenerateQuestions}
+                        className="w-full py-3.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-xl shadow-indigo-600/30 hover:scale-[1.01] active:scale-[0.99] transition-all flex items-center justify-center gap-2 mt-2"
+                      >
+                        <Sparkles className="w-4 h-4 text-indigo-200" />
+                        <span>Generate Practice Questions</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Loading State */}
+                  {isGeneratingQuestions && (
+                    <div className="py-12 text-center space-y-4">
+                      <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
+                        <Loader2 className="w-7 h-7 animate-spin text-indigo-400" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-white">
+                          Generating {questionsCount} {questionsDifficulty.toUpperCase()} Practice Questions...
+                        </h3>
+                        <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                          Constructing grounded questions, option choices, and model answers strictly from your material.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Error State */}
+                  {questionsError && !isGeneratingQuestions && (
+                    <div className="p-5 rounded-2xl bg-rose-950/40 border border-rose-500/40 space-y-4">
+                      <div className="flex items-start gap-3">
+                        <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                        <div>
+                          <h4 className="text-xs font-bold text-rose-200">
+                            AI Generation Service Notice
+                          </h4>
+                          <p className="text-xs text-rose-300/90 mt-1 leading-relaxed">
+                            {questionsError}
+                          </p>
+                          <p className="text-[11px] text-slate-400 mt-1.5">
+                            Your extracted PDF material is saved and intact. Click below to retry.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={handleGenerateQuestions}
+                        className="px-4 py-2 rounded-xl bg-rose-900/40 hover:bg-rose-900/60 border border-rose-700/50 text-xs font-semibold text-rose-200 transition-colors inline-flex items-center gap-2"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Try Again</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Display Generated Practice Questions */}
+                  {questions && !isGeneratingQuestions && (
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-mono text-slate-400">
+                          Generated Practice Questions ({questions.length})
+                        </span>
+                      </div>
+
+                      <div className="space-y-6 max-h-[600px] overflow-y-auto pr-1">
+                        {questions.map((q, index) => {
+                          const isRevealed = !!revealedAnswers[q.id];
+
+                          return (
+                            <div
+                              key={q.id || index}
+                              className="p-5 sm:p-6 rounded-2xl bg-[#090d16] border border-slate-800 space-y-4 text-left"
+                            >
+                              {/* Question Header & Type Badge */}
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[11px] font-mono font-bold text-indigo-400 uppercase tracking-wider">
+                                      Question {index + 1}
+                                    </span>
+                                    <span
+                                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-md uppercase font-mono ${
+                                        q.type === "mcq"
+                                          ? "bg-sky-500/10 text-sky-300 border border-sky-500/20"
+                                          : q.type === "short"
+                                          ? "bg-amber-500/10 text-amber-300 border border-amber-500/20"
+                                          : "bg-emerald-500/10 text-emerald-300 border border-emerald-500/20"
+                                      }`}
+                                    >
+                                      {q.type === "mcq"
+                                        ? "Multiple Choice"
+                                        : q.type === "short"
+                                        ? "Short Answer"
+                                        : "Long Answer"}
+                                    </span>
+                                  </div>
+                                  <h3 className="text-sm sm:text-base font-bold text-white leading-relaxed">
+                                    {q.question}
+                                  </h3>
+                                </div>
+                              </div>
+
+                              {/* Question Type 1: MCQ Options */}
+                              {q.type === "mcq" && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                                  {q.options.map((optionText, optIdx) => {
+                                    const optionLetter = String.fromCharCode(65 + optIdx);
+                                    const isCorrectOption = optIdx === q.correctAnswerIndex;
+
+                                    return (
+                                      <div
+                                        key={optIdx}
+                                        className={`p-3 rounded-xl border text-xs leading-relaxed transition-all flex items-start gap-2.5 ${
+                                          isRevealed && isCorrectOption
+                                            ? "bg-emerald-950/60 border-emerald-500/80 text-emerald-200 font-semibold shadow-sm shadow-emerald-500/20"
+                                            : "bg-slate-900/80 border-slate-800 text-slate-300"
+                                        }`}
+                                      >
+                                        <span
+                                          className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 font-mono font-bold text-[11px] ${
+                                            isRevealed && isCorrectOption
+                                              ? "bg-emerald-500 text-slate-950"
+                                              : "bg-slate-800 text-slate-400"
+                                          }`}
+                                        >
+                                          {optionLetter}
+                                        </span>
+                                        <span className="flex-1 mt-0.5">{optionText}</span>
+                                        {isRevealed && isCorrectOption && (
+                                          <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20 font-mono">
+                                            Correct
+                                          </span>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {/* Reveal Action Toggle Button */}
+                              <div className="pt-2">
+                                <button
+                                  onClick={() => toggleRevealAnswer(q.id)}
+                                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                                    isRevealed
+                                      ? "bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700"
+                                      : "bg-indigo-600/20 text-indigo-300 border-indigo-500/30 hover:bg-indigo-600/30"
+                                  }`}
+                                >
+                                  {isRevealed ? (
+                                    <>
+                                      <EyeOff className="w-3.5 h-3.5" />
+                                      <span>Hide Answer & Explanation</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Eye className="w-3.5 h-3.5" />
+                                      <span>Reveal Answer & Explanation</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+
+                              {/* Revealed Answer & Explanation Block */}
+                              {isRevealed && (
+                                <div className="mt-3 p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-3">
+                                  {/* For Short & Long Answer: Show Model Answer & Key Points */}
+                                  {(q.type === "short" || q.type === "long") && (
+                                    <div className="space-y-2">
+                                      <span className="text-[11px] font-mono uppercase text-indigo-400 font-bold block">
+                                        Model Answer:
+                                      </span>
+                                      <p className="text-xs text-slate-200 leading-relaxed bg-[#0b101d] p-3 rounded-lg border border-slate-800/80">
+                                        {q.modelAnswer}
+                                      </p>
+
+                                      {/* Short answer key points */}
+                                      {q.type === "short" && q.keyPoints && q.keyPoints.length > 0 && (
+                                        <div className="space-y-1 pt-1">
+                                          <span className="text-[11px] font-mono uppercase text-slate-400 font-bold block">
+                                            Key Takeaways:
+                                          </span>
+                                          <ul className="list-disc list-inside text-xs text-slate-300 space-y-1">
+                                            {q.keyPoints.map((kp, kpIdx) => (
+                                              <li key={kpIdx}>{kp}</li>
+                                            ))}
+                                          </ul>
+                                        </div>
+                                      )}
+
+                                      {/* Long answer expected points */}
+                                      {q.type === "long" &&
+                                        q.expectedAnswerPoints &&
+                                        q.expectedAnswerPoints.length > 0 && (
+                                          <div className="space-y-1 pt-1">
+                                            <span className="text-[11px] font-mono uppercase text-amber-400 font-bold block">
+                                              Expected Answer Points:
+                                            </span>
+                                            <ul className="list-disc list-inside text-xs text-slate-300 space-y-1">
+                                              {q.expectedAnswerPoints.map((ep, epIdx) => (
+                                                <li key={epIdx}>{ep}</li>
+                                              ))}
+                                            </ul>
+                                          </div>
+                                        )}
+                                    </div>
+                                  )}
+
+                                  {/* Explanation for all types */}
+                                  <div className="space-y-1 border-t border-slate-800 pt-3">
+                                    <span className="text-[11px] font-mono uppercase text-emerald-400 font-bold block">
+                                      Explanation & Source Rationale:
+                                    </span>
+                                    <p className="text-xs text-slate-300 leading-relaxed">
+                                      {q.explanation}
+                                    </p>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* ========================================================= */}
@@ -798,27 +1207,23 @@ function FormattedSummary({ text }: { text: string }) {
 
         if (trimmed.startsWith("### ")) {
           return (
-            <h3 key={idx} className="text-xs sm:text-sm font-semibold text-violet-300 pt-2">
+            <h3 key={idx} className="text-xs sm:text-sm font-bold text-slate-200 pt-2 pb-0.5">
               {trimmed.replace("### ", "")}
             </h3>
           );
         }
 
         if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-          const content = trimmed.substring(2);
+          const content = trimmed.slice(2);
           return (
-            <div key={idx} className="flex items-start gap-2.5 pl-2 py-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 mt-2 shrink-0" />
+            <div key={idx} className="flex items-start gap-2.5 pl-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0 mt-2" />
               <span>{renderBold(content)}</span>
             </div>
           );
         }
 
-        return (
-          <p key={idx} className="text-slate-300">
-            {renderBold(trimmed)}
-          </p>
-        );
+        return <p key={idx}>{renderBold(trimmed)}</p>;
       })}
     </div>
   );

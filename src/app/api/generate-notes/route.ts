@@ -80,7 +80,6 @@ Generate comprehensive, exam-oriented study notes adhering strictly to the reque
     const { text: generatedNotes, modelUsed } = await callGeminiWithRetry({
       systemPrompt,
       userContent,
-      temperature: 0.3,
       maxOutputTokens: 4096,
     });
 
@@ -97,6 +96,15 @@ Generate comprehensive, exam-oriented study notes adhering strictly to the reque
 
     const isClientError =
       message.includes("GEMINI_API_KEY") || message.includes("No extracted PDF text");
+
+    const isModelUnavailable =
+      (err && typeof err === "object" && (err as { isModelUnavailable?: boolean }).isModelUnavailable) ||
+      message.includes("unavailable or deprecated") ||
+      message.includes("no longer available");
+
+    if (isModelUnavailable) {
+      return NextResponse.json({ error: message }, { status: 404 });
+    }
 
     return NextResponse.json(
       { error: message },

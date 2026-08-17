@@ -1,8 +1,8 @@
 export interface CallGeminiOptions {
   systemPrompt: string;
   userContent: string;
-  temperature?: number;
   maxOutputTokens?: number;
+  responseMimeType?: string;
 }
 
 export interface CallGeminiResult {
@@ -10,7 +10,7 @@ export interface CallGeminiResult {
   modelUsed: string;
 }
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 const MAX_ATTEMPTS = 4; // Attempt 1 + up to 3 retries
 const BASE_DELAY_MS = 2000;
 
@@ -31,7 +31,7 @@ export async function callGeminiWithRetry(options: CallGeminiOptions): Promise<C
     throw new Error("GEMINI_API_KEY is not configured. Please add your real Gemini API key to .env.local file.");
   }
 
-  const { systemPrompt, userContent, temperature = 0.3, maxOutputTokens = 4096 } = options;
+  const { systemPrompt, userContent, maxOutputTokens = 4096, responseMimeType } = options;
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
 
   let lastError: Error | null = null;
@@ -51,8 +51,8 @@ export async function callGeminiWithRetry(options: CallGeminiOptions): Promise<C
             },
           ],
           generationConfig: {
-            temperature,
             maxOutputTokens,
+            ...(responseMimeType ? { responseMimeType } : {}),
           },
         }),
       });
@@ -70,11 +70,24 @@ export async function callGeminiWithRetry(options: CallGeminiOptions): Promise<C
       const isTransient = [408, 429, 500, 502, 503, 504].includes(statusCode);
 
       if (!isTransient) {
-        // Non-transient HTTP error (400, 401, 403, etc.) - fail immediately without retrying!
+        // Non-transient HTTP error (400, 401, 403, 404, etc.) - fail immediately without retrying!
         const errorData = await response.json().catch(() => null);
-        const message = errorData?.error?.message || `Gemini API failed with status ${statusCode}.`;
+        const rawMessage = errorData?.error?.message || `Gemini API failed with status ${statusCode}.`;
+
+        const isModelUnavailable =
+          statusCode === 404 ||
+          rawMessage.toLowerCase().includes("not found") ||
+          rawMessage.toLowerCase().includes("no longer available") ||
+          rawMessage.toLowerCase().includes("not_found");
+
+        const message = isModelUnavailable
+          ? `Configured Gemini model (${GEMINI_MODEL}) is unavailable or deprecated.`
+          : rawMessage;
+
         const error = new Error(message);
-        (error as { isNonTransient?: boolean }).isNonTransient = true;
+        (error as { isNonTransient?: boolean; isModelUnavailable?: boolean; statusCode?: number }).isNonTransient = true;
+        (error as { isNonTransient?: boolean; isModelUnavailable?: boolean; statusCode?: number }).isModelUnavailable = isModelUnavailable;
+        (error as { isNonTransient?: boolean; isModelUnavailable?: boolean; statusCode?: number }).statusCode = statusCode;
         throw error;
       }
 
@@ -102,7 +115,8 @@ export async function callGeminiWithRetry(options: CallGeminiOptions): Promise<C
       if (
         errMessage.includes("GEMINI_API_KEY") ||
         errMessage.includes("Gemini AI is temporarily busy") ||
-        errMessage.includes("No extracted PDF text")
+        errMessage.includes("No extracted PDF text") ||
+        errMessage.includes("unavailable or deprecated")
       ) {
         throw err;
       }
