@@ -141,6 +141,27 @@ StudyForge is an academic SaaS platform designed to convert raw study materials 
   - Updated default model fallback in `src/lib/gemini.ts` to `gemini-3.6-flash`.
   - Updated `.env.example` template to `GEMINI_MODEL=gemini-3.6-flash`.
 
+### 🎯 Milestone 3C: Interactive Quiz & Scoring Engine
+
+- **Purpose & Goal**:
+  - Implemented an interactive client-side quiz execution and scoring engine turning generated question sets into an active learning tool (Upload PDF $\rightarrow$ Generate Questions $\rightarrow$ Active Quiz $\rightarrow$ Submit Quiz $\rightarrow$ Auto-Graded & Self-Reviewed Results).
+- **Architecture & Component Design**:
+  - Defined explicit quiz interfaces in `src/types/quiz.ts` (`QuizMode`, `UserAnswerRecord`, `UserAnswersMap`, `QuizScoreSummary`).
+  - Reused existing `QuestionItem` types from `src/types/questions.ts` without schema duplication.
+  - Built `<QuizEngine>` (`src/components/quiz/quiz-engine.tsx`) for question progression, input state handling, step navigation, and unanswered question submission confirmations.
+  - Built `<QuizResults>` (`src/components/quiz/quiz-results.tsx`) for detailed post-quiz performance metrics, question-by-question solution breakdowns, and self-review controls.
+- **Client-Side Quiz State Machine**:
+  - Mode transition: `"config"` (type/difficulty/count selection) $\rightarrow$ `"active"` (question-by-question quiz) $\rightarrow$ `"results"` (scoring & detailed review).
+  - Handles client-side state without requiring database, session storage, or external API calls.
+- **Deterministic Dual Scoring Engine**:
+  - **Auto-Graded MCQs**: Evaluates `selectedMcqOption === correctAnswerIndex` locally, calculating `mcqCorrect`, `mcqTotal`, and `mcqPercentage`. Handled 0 MCQs safely without NaN errors.
+  - **Written Answer Self-Review**: Short and Long questions are presented under a dedicated **Self-Review Section** comparing user responses side-by-side with official `Model Answers`, `Key Takeaways`, and `Expected Answer Points`. Includes interactive `"Mastered 🎯"` and `"Needs Review ⚠️"` self-marking controls.
+- **Answer Privacy & Security**:
+  - Correct answer indices, model answers, and explanations remain completely hidden during active quiz mode and are revealed only after explicit quiz submission on the Results screen.
+- **Quiz Flow Controls**:
+  - **Retry Quiz**: Clears all user answers and self-review states, resets score/results, returns to Question 1, and restarts active quiz mode with the same question set.
+  - **Configure New Questions**: Resets question state and returns to the configuration controls bar to adjust type/difficulty/count and generate new question sets.
+
 ---
 
 ## 🛠️ Verification & Quality Assurance Record
@@ -156,18 +177,17 @@ The pipeline was verified using the following workflow:
      - `ƒ /api/generate-notes`
      - `ƒ /api/generate-questions`
      - `ƒ /api/generate-summary`
-3. **API Validation Tests**:
-   - Invalid type (`essay`), invalid difficulty (`extreme`), invalid count (`20`), and empty text payload requests returned HTTP 400 immediately on Attempt 1 without invoking Gemini.
-4. **Structural Validation Suite (`scratch/test-questions-validation.mjs`)**:
-   - Verified valid 5-count MCQ and 5-count Mixed distributions pass validation cleanly.
-   - Verified malformed MCQs (3 options), invalid indices (index = 5), and missing expected answer points are rejected cleanly by the server-side validator.
-5. **Gemini 3.6 Flash Live Test Suite (`scratch/test_gemini_3_6.ts`)**:
+3. **Quiz Engine Logic & Scoring Unit Test Suite (`scratch/test_quiz_engine.ts`)**:
+   - **Test 1 (MCQ Scoring Calculation)**: Computed 50% accurate score for 1 correct out of 2 MCQs (PASSED).
+   - **Test 2 (Zero MCQs Safe Handling)**: Computed 0% score safely for written-only question sets without NaN errors (PASSED).
+   - **Test 3 (Written Self-Review Tracking)**: Tracked self-marked mastered/needs-review states accurately (PASSED).
+4. **Gemini 3.6 Flash Live Test Suite (`scratch/test_gemini_3_6.ts`)**:
    - **Test 1 — Summary**: Generated concise academic study summary using `gemini-3.6-flash` (PASSED).
    - **Test 2 — Notes**: Generated structured exam-oriented study notes using `gemini-3.6-flash` (PASSED).
-   - **Test 3 — Questions**: Generated 5 mixed practice questions (3 MCQ, 1 Short, 1 Long) with `responseMimeType: "application/json"` using `gemini-3.6-flash`. Verified 4 MCQ options, valid `correctAnswerIndex`, model answers, and expected points (PASSED).
+   - **Test 3 — Questions**: Generated 5 mixed practice questions (3 MCQ, 1 Short, 1 Long) with `responseMimeType: "application/json"` using `gemini-3.6-flash` (PASSED).
    - **Test 4 — Transient 503 Retry**: Verified transient HTTP 503 errors trigger exponential backoff retries with jitter and succeed upon availability (PASSED).
    - **Test 5 — 404 Model Unavailable Bypass**: Verified HTTP 404 / NOT_FOUND errors fail immediately on Attempt 1 without entering the retry loop (PASSED).
-6. **Security & Zero-Leakage Audit**:
+5. **Security & Zero-Leakage Audit**:
    - Verified no API keys, authorization headers, raw Gemini responses with sensitive data, internal stack traces, or PDF text appear in server console output, client network payloads, or logs.
    - Verified `.env.local` remains ignored by Git and `GEMINI_API_KEY` is not staged or exposed.
 

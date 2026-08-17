@@ -29,6 +29,8 @@ import {
   QuestionCount,
   QuestionItem,
 } from "@/types/questions";
+import { QuizEngine } from "@/components/quiz/quiz-engine";
+
 
 interface ExtractionResult {
   filename: string;
@@ -907,176 +909,14 @@ export default function UploadPage() {
                     </div>
                   )}
 
-                  {/* Display Generated Practice Questions */}
+                  {/* Interactive Quiz Engine */}
                   {questions && !isGeneratingQuestions && (
-                    <div className="space-y-6">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-mono text-slate-400">
-                          Generated Practice Questions ({questions.length})
-                        </span>
-                      </div>
-
-                      <div className="space-y-6 max-h-[600px] overflow-y-auto pr-1">
-                        {questions.map((q, index) => {
-                          const isRevealed = !!revealedAnswers[q.id];
-
-                          return (
-                            <div
-                              key={q.id || index}
-                              className="p-5 sm:p-6 rounded-2xl bg-[#090d16] border border-slate-800 space-y-4 text-left"
-                            >
-                              {/* Question Header & Type Badge */}
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="space-y-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-[11px] font-mono font-bold text-indigo-400 uppercase tracking-wider">
-                                      Question {index + 1}
-                                    </span>
-                                    <span
-                                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-md uppercase font-mono ${
-                                        q.type === "mcq"
-                                          ? "bg-sky-500/10 text-sky-300 border border-sky-500/20"
-                                          : q.type === "short"
-                                          ? "bg-amber-500/10 text-amber-300 border border-amber-500/20"
-                                          : "bg-emerald-500/10 text-emerald-300 border border-emerald-500/20"
-                                      }`}
-                                    >
-                                      {q.type === "mcq"
-                                        ? "Multiple Choice"
-                                        : q.type === "short"
-                                        ? "Short Answer"
-                                        : "Long Answer"}
-                                    </span>
-                                  </div>
-                                  <h3 className="text-sm sm:text-base font-bold text-white leading-relaxed">
-                                    {q.question}
-                                  </h3>
-                                </div>
-                              </div>
-
-                              {/* Question Type 1: MCQ Options */}
-                              {q.type === "mcq" && (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                                  {q.options.map((optionText, optIdx) => {
-                                    const optionLetter = String.fromCharCode(65 + optIdx);
-                                    const isCorrectOption = optIdx === q.correctAnswerIndex;
-
-                                    return (
-                                      <div
-                                        key={optIdx}
-                                        className={`p-3 rounded-xl border text-xs leading-relaxed transition-all flex items-start gap-2.5 ${
-                                          isRevealed && isCorrectOption
-                                            ? "bg-emerald-950/60 border-emerald-500/80 text-emerald-200 font-semibold shadow-sm shadow-emerald-500/20"
-                                            : "bg-slate-900/80 border-slate-800 text-slate-300"
-                                        }`}
-                                      >
-                                        <span
-                                          className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 font-mono font-bold text-[11px] ${
-                                            isRevealed && isCorrectOption
-                                              ? "bg-emerald-500 text-slate-950"
-                                              : "bg-slate-800 text-slate-400"
-                                          }`}
-                                        >
-                                          {optionLetter}
-                                        </span>
-                                        <span className="flex-1 mt-0.5">{optionText}</span>
-                                        {isRevealed && isCorrectOption && (
-                                          <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20 font-mono">
-                                            Correct
-                                          </span>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-
-                              {/* Reveal Action Toggle Button */}
-                              <div className="pt-2">
-                                <button
-                                  onClick={() => toggleRevealAnswer(q.id)}
-                                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-                                    isRevealed
-                                      ? "bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700"
-                                      : "bg-indigo-600/20 text-indigo-300 border-indigo-500/30 hover:bg-indigo-600/30"
-                                  }`}
-                                >
-                                  {isRevealed ? (
-                                    <>
-                                      <EyeOff className="w-3.5 h-3.5" />
-                                      <span>Hide Answer & Explanation</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Eye className="w-3.5 h-3.5" />
-                                      <span>Reveal Answer & Explanation</span>
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-
-                              {/* Revealed Answer & Explanation Block */}
-                              {isRevealed && (
-                                <div className="mt-3 p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-3">
-                                  {/* For Short & Long Answer: Show Model Answer & Key Points */}
-                                  {(q.type === "short" || q.type === "long") && (
-                                    <div className="space-y-2">
-                                      <span className="text-[11px] font-mono uppercase text-indigo-400 font-bold block">
-                                        Model Answer:
-                                      </span>
-                                      <p className="text-xs text-slate-200 leading-relaxed bg-[#0b101d] p-3 rounded-lg border border-slate-800/80">
-                                        {q.modelAnswer}
-                                      </p>
-
-                                      {/* Short answer key points */}
-                                      {q.type === "short" && q.keyPoints && q.keyPoints.length > 0 && (
-                                        <div className="space-y-1 pt-1">
-                                          <span className="text-[11px] font-mono uppercase text-slate-400 font-bold block">
-                                            Key Takeaways:
-                                          </span>
-                                          <ul className="list-disc list-inside text-xs text-slate-300 space-y-1">
-                                            {q.keyPoints.map((kp, kpIdx) => (
-                                              <li key={kpIdx}>{kp}</li>
-                                            ))}
-                                          </ul>
-                                        </div>
-                                      )}
-
-                                      {/* Long answer expected points */}
-                                      {q.type === "long" &&
-                                        q.expectedAnswerPoints &&
-                                        q.expectedAnswerPoints.length > 0 && (
-                                          <div className="space-y-1 pt-1">
-                                            <span className="text-[11px] font-mono uppercase text-amber-400 font-bold block">
-                                              Expected Answer Points:
-                                            </span>
-                                            <ul className="list-disc list-inside text-xs text-slate-300 space-y-1">
-                                              {q.expectedAnswerPoints.map((ep, epIdx) => (
-                                                <li key={epIdx}>{ep}</li>
-                                              ))}
-                                            </ul>
-                                          </div>
-                                        )}
-                                    </div>
-                                  )}
-
-                                  {/* Explanation for all types */}
-                                  <div className="space-y-1 border-t border-slate-800 pt-3">
-                                    <span className="text-[11px] font-mono uppercase text-emerald-400 font-bold block">
-                                      Explanation & Source Rationale:
-                                    </span>
-                                    <p className="text-xs text-slate-300 leading-relaxed">
-                                      {q.explanation}
-                                    </p>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    <QuizEngine
+                      questions={questions}
+                      onResetConfig={() => setQuestions(null)}
+                    />
                   )}
+
                 </div>
               )}
             </div>
